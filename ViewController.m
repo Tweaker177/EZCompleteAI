@@ -1575,6 +1575,9 @@ static NSDictionary *EZChatMusicDisplayMessage(NSDictionary *event);
 - (void)ez_compactGitHubResults;
 @property (nonatomic, assign) NSInteger localFileRoundCount;
 @property (nonatomic, assign) NSInteger convertRoundCount;
+@property (nonatomic, copy) NSString *ez_lastToolStepSignature;
+@property (nonatomic, assign) NSInteger ez_repeatedToolStepCount;
+@property (nonatomic, assign) NSInteger ez_toolLoopGuardHits;
 - (void)performChatLocalFileRequest:(NSDictionary *)request summary:(NSString *)summary threadID:(NSString *)threadID;
 - (void)performChatConvertRequest:(NSDictionary *)request summary:(NSString *)summary threadID:(NSString *)threadID;
 - (void)ez_compactLocalFileResults;
@@ -6374,6 +6377,9 @@ static NSString *EZChatTTSClipPath(NSString *clipID) {
     self.githubRoundCount = 0;
     self.localFileRoundCount = 0;
     self.convertRoundCount = 0;
+    self.ez_lastToolStepSignature = nil;
+    self.ez_repeatedToolStepCount = 0;
+    self.ez_toolLoopGuardHits = 0;
     [self callChatCompletionsWithRetryCount:0];
 }
 
@@ -12346,6 +12352,86 @@ static NSString *const kEZMusicVideoPromptSuffix =
     return [updated copy];
 }
 
+
+/// Broader resolution for a model-named music-video visual. The
+/// exact path the model copied from a listing is tried first; when
+/// it does not resolve (wrong or missing extension, subfolder
+/// dropped, case drift), filename variants are searched across the
+/// allowed roots: the bare file name, then the stem with each
+/// visual extension, then the bare stem. A variant only counts
+/// when it resolves inside EZPhotoGallery/EZAttachments with an
+/// allowed extension, so confinement is unchanged. Nil when no
+/// variant resolves -- the caller then generates or substitutes
+/// instead of dead-ending the video on a missing named image.
+- (NSString *)ez_musicVideoLocateVisualNamed:(NSString *)path
+                                  extensions:(NSSet<NSString *> *)extensions {
+    if (![path isKindOfClass:[NSString class]] || !path.length) return nil;
+    NSString *base = path.lastPathComponent;
+    NSString *stem = base.stringByDeletingPathExtension;
+    NSMutableArray<NSString *> *candidates = [NSMutableArray array];
+    void (^addCandidate)(NSString *) = ^(NSString *candidate) {
+        if (candidate.length && ![candidates containsObject:candidate]) {
+            [candidates addObject:candidate];
+        }
+    };
+    addCandidate(path);
+    addCandidate(base);
+    if (stem.length) {
+        for (NSString *extension in extensions) {
+            addCandidate([stem stringByAppendingPathExtension:extension]);
+        }
+        addCandidate(stem);
+    }
+    for (NSString *candidate in candidates) {
+        NSDictionary *located = [EZLocalFileTools locateFileForName:candidate];
+        NSString *absolute = [located[@"path"] isKindOfClass:[NSString class]]
+            ? located[@"path"] : nil;
+        NSString *display = [located[@"display"] isKindOfClass:[NSString class]]
+            ? located[@"display"] : @"";
+        if (absolute.length &&
+            ([display hasPrefix:@"EZPhotoGallery/"] ||
+             [display hasPrefix:@"EZAttachments/"]) &&
+            [extensions containsObject:absolute.pathExtension.lowercaseString]) {
+            return absolute;
+        }
+        if ([candidate hasPrefix:@"EZPhotoGallery/"] ||
+            [candidate hasPrefix:@"EZAttachments/"]) {
+            NSString *rootRelative =
+                [self ez_musicVideoAbsolutePathForLogPath:candidate];
+            if (rootRelative.length &&
+                [extensions containsObject:
+                    rootRelative.pathExtension.lowercaseString]) {
+                return rootRelative;
+            }
+        }
+    }
+    return nil;
+}
+
+/// Whether the user's own message asked for scenes of themselves /
+/// their likeness (so a saved gallery photo of them is the
+/// reference they directed, even when they never typed its file
+/// name -- "use the image of me saved in gallery" is consent to
+/// use that gallery photo, and requiring the filename in the
+/// prompt dead-ended exactly that request).
+- (BOOL)ez_musicVideoUserAskedLikeness {
+    NSString *text = self.lastUserPrompt.lowercaseString ?: @"";
+    for (NSString *phrase in @[
+            @"image of me", @"photo of me", @"picture of me",
+            @"images of me", @"photos of me", @"pictures of me",
+            @"of myself", @"scenes of me", @"gifs of me",
+            @"gif of me", @"video of me", @"my likeness",
+            @"look like me", @"looks like me", @"my photo",
+            @"my picture", @"my image", @"saved in gallery",
+            @"saved in my gallery", @"in my gallery",
+            @"from my gallery", @"from the gallery",
+            @"in the gallery", @"image of myself",
+            @"photo of myself", @"picture of myself"]) {
+        if ([text containsString:phrase]) return YES;
+    }
+    return NO;
+}
+
 /// One replacement visual for a scene edit: "attached" is this
 /// turn's first attachment (the user's explicit choice, never
 /// visible-text filtered); anything else must resolve inside the
@@ -12367,22 +12453,8 @@ static NSString *const kEZMusicVideoPromptSuffix =
         return nil;
     }
     if (![path isKindOfClass:[NSString class]] || !path.length) return nil;
-    NSString *absolute = nil;
-    NSDictionary *located = [EZLocalFileTools locateFileForName:path];
-    NSString *candidate = [located[@"path"] isKindOfClass:[NSString class]]
-        ? located[@"path"] : nil;
-    NSString *display = [located[@"display"] isKindOfClass:[NSString class]]
-        ? located[@"display"] : @"";
-    if (candidate.length &&
-        ([display hasPrefix:@"EZPhotoGallery/"] ||
-         [display hasPrefix:@"EZAttachments/"])) {
-        absolute = candidate;
-    } else if ([path hasPrefix:@"EZPhotoGallery/"] ||
-               [path hasPrefix:@"EZAttachments/"]) {
-        // The exact root-relative path from a scene log, when the
-        // name lookup did not claim it.
-        absolute = [self ez_musicVideoAbsolutePathForLogPath:path];
-    }
+    NSString *absolute = [self ez_musicVideoLocateVisualNamed:path
+                                                    extensions:visualExtensions];
     if (!absolute.length ||
         ![visualExtensions containsObject:absolute.pathExtension.lowercaseString] ||
         [EZMusicVideoRenderer imagePathLikelyHasVisibleText:absolute]) {
@@ -13089,8 +13161,11 @@ static NSString *const kEZMusicVideoPromptSuffix =
             if (png.length) encoded = [png base64EncodedStringWithOptions:0];
         }
         if (!encoded.length) {
+            // The named reference photo itself could not be read:
+            // the narrow likeness-reference message, never a
+            // generic attach/pick-images request.
             completion(@[], @{}, NO,
-                NSLocalizedString(@"EZMusicVideo.NoImages", nil));
+                NSLocalizedString(@"EZMusicVideo.ReferenceMissing", nil));
             return;
         }
         [referenceB64s addObject:encoded];
@@ -13492,15 +13567,14 @@ static NSString *const kEZMusicVideoPromptSuffix =
             }
             continue;
         }
-        NSDictionary *located = [EZLocalFileTools locateFileForName:path];
-        NSString *absolute = [located[@"path"] isKindOfClass:[NSString class]]
-            ? located[@"path"] : nil;
-        NSString *display = [located[@"display"] isKindOfClass:[NSString class]]
-            ? located[@"display"] : @"";
-        BOOL inVisualRoot = [display hasPrefix:@"EZPhotoGallery/"] ||
-                            [display hasPrefix:@"EZAttachments/"];
-        if (absolute.length && inVisualRoot &&
-            [visualExtensions containsObject:absolute.pathExtension.lowercaseString] &&
+        // Broader than the exact copied path: filename variants
+        // (extension/case/subfolder drift) resolve too, and a name
+        // that still does not resolve simply drops -- the missing
+        // visual is generated below, never an attach/pick dead end.
+        NSString *absolute = [self ez_musicVideoLocateVisualNamed:path
+                                                       extensions:visualExtensions];
+        NSString *display = path;
+        if (absolute.length &&
             ![sources containsObject:absolute]) {
             // No visible-text images in a music video: lettering/logos/
             // album artwork read as another release's title. Images the
@@ -13542,15 +13616,9 @@ static NSString *const kEZMusicVideoPromptSuffix =
             }
             continue;
         }
-        NSDictionary *located = [EZLocalFileTools locateFileForName:path];
-        NSString *absolute = [located[@"path"] isKindOfClass:[NSString class]]
-            ? located[@"path"] : nil;
-        NSString *display = [located[@"display"] isKindOfClass:[NSString class]]
-            ? located[@"display"] : @"";
+        NSString *absolute = [self ez_musicVideoLocateVisualNamed:path
+                                                       extensions:stillExtensions];
         if (absolute.length &&
-            ([display hasPrefix:@"EZPhotoGallery/"] ||
-             [display hasPrefix:@"EZAttachments/"]) &&
-            [stillExtensions containsObject:absolute.pathExtension.lowercaseString] &&
             ![referencePaths containsObject:absolute]) {
             [referencePaths addObject:absolute];
         }
@@ -13643,14 +13711,8 @@ static NSString *const kEZMusicVideoPromptSuffix =
                 if ([[NSFileManager defaultManager] fileExistsAtPath:candidate]) absolute = candidate;
             }
         } else if (path.length) {
-            NSDictionary *located = [EZLocalFileTools locateFileForName:path];
-            NSString *candidate = [located[@"path"] isKindOfClass:[NSString class]] ? located[@"path"] : nil;
-            NSString *display = [located[@"display"] isKindOfClass:[NSString class]] ? located[@"display"] : @"";
-            if (candidate.length && ([display hasPrefix:@"EZPhotoGallery/"] ||
-                [display hasPrefix:@"EZAttachments/"]) &&
-                [visualExtensions containsObject:candidate.pathExtension.lowercaseString]) {
-                absolute = candidate;
-            }
+            absolute = [self ez_musicVideoLocateVisualNamed:path
+                                                 extensions:visualExtensions];
         }
         if (!absolute) continue;
         if (![path isEqualToString:@"attached"] &&
@@ -14259,35 +14321,52 @@ static NSString *const kEZMusicVideoPromptSuffix =
         }
     }
     // Reference conditioning uploads a photo's bytes, so it is
-    // restricted to photos the user attached this turn or named in
-    // their own message. A gallery photo the model picked on its
-    // own is never uploaded as a likeness reference, and a named
-    // reference that did not resolve fails here -- before any paid
-    // scene -- instead of generating unconditioned scenes.
+    // restricted to photos the user attached this turn, named in
+    // their own message, or directed in plain words ("use the
+    // image of me saved in gallery" -- the file name they never
+    // typed cannot be required in the prompt). A gallery photo
+    // the model picked with no such direction is never uploaded
+    // as a likeness reference; it is dropped as a reference and
+    // the scenes generate unconditioned instead of the video
+    // dead-ending. The one stop left is a true likeness request
+    // with no saved/gallery reference found after the broader
+    // search above: only then ask, narrowly, for one reference
+    // photo -- never a generic attach/pick-images request.
     if (requestedReferencePaths.count) {
         NSString *promptText = self.lastUserPrompt.lowercaseString ?: @"";
-        BOOL referenceAllowed = referencePaths.count > 0;
-        for (NSString *referencePath in referencePaths) {
-            if ([self.ez_turnImagePaths containsObject:referencePath]) {
-                continue;
+        BOOL userAskedLikeness = [self ez_musicVideoUserAskedLikeness];
+        if (!referencePaths.count) {
+            if (userAskedLikeness) {
+                [self ez_failMusicVideoWithMessage:
+                    NSLocalizedString(@"EZMusicVideo.ReferenceMissing", nil)
+                    title:title artist:artist inputLog:inputLog threadID:threadID];
+                return;
             }
-            NSString *name = referencePath.lastPathComponent.lowercaseString;
-            NSString *stem = name.stringByDeletingPathExtension;
-            // Full filename, or a long distinctive stem: a short
-            // generic stem ("image", "photo") appearing anywhere in
-            // the prompt must not authorize an arbitrary gallery
-            // photo as an uploaded likeness reference.
-            if ([promptText containsString:name] ||
-                (stem.length >= 8 && [promptText containsString:stem])) {
-                continue;
+            inputLog[@"reference_dropped_unresolved"] = @YES;
+        } else {
+            BOOL referenceAllowed = YES;
+            for (NSString *referencePath in referencePaths) {
+                if ([self.ez_turnImagePaths containsObject:referencePath] ||
+                    userAskedLikeness) {
+                    continue;
+                }
+                NSString *name = referencePath.lastPathComponent.lowercaseString;
+                NSString *stem = name.stringByDeletingPathExtension;
+                // Full filename, or a long distinctive stem: a short
+                // generic stem ("image", "photo") appearing anywhere
+                // in the prompt must not authorize an arbitrary
+                // gallery photo as an uploaded likeness reference.
+                if ([promptText containsString:name] ||
+                    (stem.length >= 8 && [promptText containsString:stem])) {
+                    continue;
+                }
+                referenceAllowed = NO;
             }
-            referenceAllowed = NO;
-        }
-        if (!referenceAllowed) {
-            [self ez_failMusicVideoWithMessage:
-                NSLocalizedString(@"EZMusicVideo.NoImages", nil)
-                title:title artist:artist inputLog:inputLog threadID:threadID];
-            return;
+            if (!referenceAllowed) {
+                [referencePaths removeAllObjects];
+                inputLog[@"reference_dropped_not_directed"] = @YES;
+                inputLog[@"reference_image_paths"] = @[];
+            }
         }
     }
     void (^startGeneration)(void) = ^{
@@ -15164,8 +15243,6 @@ static NSString *const kEZMusicVideoPromptSuffix =
 // point. After the model's final answer lands, old results are trimmed
 // (-ez_compactGitHubResults) so later turns don't re-send whole files.
 
-static NSInteger const kEZChatLocalFileMaxRounds = 8;
-static NSInteger const kEZChatConvertMaxRounds = 8;
 /// Characters of each local file result kept in history after the model
 /// has used it (mirrors kEZGitHubResultKeepChars).
 static NSUInteger const kEZLocalFileResultKeepChars = 1500;
@@ -15309,6 +15386,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
         ? modelText
         : [NSString stringWithFormat:@"[GitHub tool result — %@: %@]", ok ? @"done" : @"error", summary];
     [self ez_appendGitHubResultToContext:content summary:summary];
+    [self ez_recordTaskCheckpointStep:summary];
     [self saveActiveThread];
     [self callChatCompletionsWithRetryCount:0];
 }
@@ -15334,6 +15412,83 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
     }];
 }
 
+
+/// Persists a task checkpoint into the thread context as each tool
+/// step finishes, so an interrupted compound task (or a plain
+/// "keep going") resumes at the first incomplete step instead of
+/// re-reading and re-planning from scratch. One checkpoint entry
+/// per thread, updated in place and saved with the thread; its
+/// content rides to the model next turn while the _taskCheckpoint
+/// key stays client-side. Completed step summaries accumulate --
+/// the checkpoint is the record of what is already done.
+- (void)ez_recordTaskCheckpointStep:(NSString *)summary {
+    if (!summary.length) return;
+    NSMutableArray<NSString *> *steps = [NSMutableArray array];
+    NSInteger existingIndex = NSNotFound;
+    for (NSUInteger i = 0; i < self.chatContext.count; i++) {
+        NSDictionary *entry = self.chatContext[i];
+        if ([entry isKindOfClass:[NSDictionary class]] &&
+            [entry[@"_taskCheckpoint"] boolValue]) {
+            existingIndex = (NSInteger)i;
+            if ([entry[@"_checkpointSteps"] isKindOfClass:[NSArray class]]) {
+                [steps addObjectsFromArray:entry[@"_checkpointSteps"]];
+            }
+        }
+    }
+    if (![steps containsObject:summary]) [steps addObject:summary];
+    NSMutableString *content = [NSMutableString stringWithString:
+        @"[Task checkpoint — steps already completed in this conversation, "
+        @"in order. Resume at the first incomplete step; do not repeat "
+        @"completed reads, searches, or planning, and use the results "
+        @"already in context:\n"];
+    for (NSUInteger i = 0; i < steps.count; i++) {
+        [content appendFormat:@"%lu. %@\n", (unsigned long)(i + 1), steps[i]];
+    }
+    [content appendString:@"[End of task checkpoint]"];
+    NSDictionary *checkpoint = @{
+        @"role": @"user",
+        @"content": [content copy],
+        @"_taskCheckpoint": @YES,
+        @"_checkpointSteps": [steps copy],
+    };
+    if (existingIndex != NSNotFound) {
+        self.chatContext[(NSUInteger)existingIndex] = checkpoint;
+    } else {
+        [self.chatContext addObject:checkpoint];
+    }
+}
+
+/// Progress-based runaway guard for tool steps, replacing the old
+/// fixed step caps that dead-ended legitimate multi-step tasks at
+/// eight local file steps. There is no limit on how many distinct
+/// steps a task may take; the guard only trips when the exact
+/// same request repeats consecutively with no progress between
+/// repeats. Returns YES when this request is such a repeat and
+/// must not execute again -- the caller feeds a loop-guard result
+/// back so the model moves to the next step in the same turn.
+- (BOOL)ez_toolStepIsRepeatedLoop:(NSString *)signature {
+    if (!signature.length) return NO;
+    if ([signature isEqualToString:self.ez_lastToolStepSignature]) {
+        self.ez_repeatedToolStepCount += 1;
+    } else {
+        self.ez_lastToolStepSignature = signature;
+        self.ez_repeatedToolStepCount = 1;
+    }
+    // The third identical consecutive request is a loop, not
+    // progress: two repeats can be a legitimate retry after an
+    // error result, a third identical call has learned nothing.
+    return self.ez_repeatedToolStepCount >= 3;
+}
+
+/// After repeated loop-guard hits in one turn the model is not
+/// recovering on its own: stop the turn with the checkpoint
+/// saved, so "keep going" resumes instead of restarting. This is
+/// a no-progress stop, never a step-count stop.
+- (BOOL)ez_toolLoopGuardExhausted {
+    self.ez_toolLoopGuardHits += 1;
+    return self.ez_toolLoopGuardHits >= 3;
+}
+
 /// Runs one local_file_request from ez-chat against EZAttachments and
 /// feeds the result back so the model can continue the turn. Every
 /// failure arrives as a tool result, never as a failed send.
@@ -15342,12 +15497,29 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                            threadID:(NSString *)threadID {
     self.ez_toolRunActive = YES;
     [self ez_updateStopButtonVisibility];
-    if (self.localFileRoundCount >= kEZChatLocalFileMaxRounds) {
-        self.sendButton.enabled = YES;
-        [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
-        [self appendToChat:[NSString stringWithFormat:
-            NSLocalizedString(@".SystemStoppedAfterLdLocalFile", nil),
-            (long)kEZChatLocalFileMaxRounds]];
+    // No step cap: a task takes as many distinct local file steps
+    // as it needs (the old eight-step stop dead-ended legitimate
+    // multi-step work mid-task). Only a repeated identical request
+    // with no progress trips the loop guard, and even then the
+    // turn continues with a guard result instead of stopping.
+    NSString *stepSignature = [NSString stringWithFormat:@"local:%@:%@:%@",
+        [request[@"tool"] isKindOfClass:[NSString class]] ? request[@"tool"] : @"",
+        [request[@"name"] isKindOfClass:[NSString class]] ? request[@"name"] :
+            ([request[@"path"] isKindOfClass:[NSString class]] ? request[@"path"] : @""),
+        [request[@"query"] isKindOfClass:[NSString class]] ? request[@"query"] : @""];
+    if ([self ez_toolStepIsRepeatedLoop:stepSignature]) {
+        if ([self ez_toolLoopGuardExhausted]) {
+            self.sendButton.enabled = YES;
+            [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
+            [self appendToChat:NSLocalizedString(
+                @".SystemToolLoopCheckpointSaved", nil)];
+            return;
+        }
+        [self ez_appendLocalFileResultToContext:
+            @"[Local file result — loop guard]\nThat exact request was already run and its result is in context above. Do not repeat it; use what you already have and move to the next incomplete step of the task.\n[End of local file result]"
+            summary:summary ?: @""];
+        [self saveActiveThread];
+        [self callChatCompletionsWithRetryCount:0];
         return;
     }
     self.localFileRoundCount += 1;
@@ -15407,6 +15579,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                     @"_localFileResult": @YES,
                     @"_localFileSummary": shown,
                 }];
+                [strongSelf ez_recordTaskCheckpointStep:shown];
                 [strongSelf saveActiveThread];
                 [strongSelf callChatCompletionsWithRetryCount:0];
                 return;
@@ -15420,6 +15593,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
             ? result[@"text"]
             : @"[Local file result — read_local_file: error]\nThe file could not be read.\n[End of local file result]";
         [strongSelf ez_appendLocalFileResultToContext:content summary:shown];
+        [strongSelf ez_recordTaskCheckpointStep:shown];
         [strongSelf saveActiveThread];
         [strongSelf callChatCompletionsWithRetryCount:0];
     }];
@@ -15447,12 +15621,25 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
                           threadID:(NSString *)threadID {
     self.ez_toolRunActive = YES;
     [self ez_updateStopButtonVisibility];
-    if (self.convertRoundCount >= kEZChatConvertMaxRounds) {
-        self.sendButton.enabled = YES;
-        [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
-        [self appendToChat:[NSString stringWithFormat:
-            NSLocalizedString(@".SystemStoppedAfterLdFileConversion", nil),
-            (long)kEZChatConvertMaxRounds]];
+    // No step cap, same as local file steps: only a repeated
+    // identical conversion with no progress trips the loop guard.
+    NSString *stepSignature = [NSString stringWithFormat:@"convert:%@:%@",
+        [request[@"name"] isKindOfClass:[NSString class]] ? request[@"name"] :
+            ([request[@"path"] isKindOfClass:[NSString class]] ? request[@"path"] : @""),
+        [request[@"target_format"] isKindOfClass:[NSString class]] ? request[@"target_format"] : @""];
+    if ([self ez_toolStepIsRepeatedLoop:stepSignature]) {
+        if ([self ez_toolLoopGuardExhausted]) {
+            self.sendButton.enabled = YES;
+            [self ez_endStoppableTurn:self.ez_activeTurnGeneration];
+            [self appendToChat:NSLocalizedString(
+                @".SystemToolLoopCheckpointSaved", nil)];
+            return;
+        }
+        [self ez_appendConvertResultToContext:
+            @"[File conversion result — loop guard]\nThat exact conversion was already run and its result is in context above. Do not repeat it; use what you already have and move to the next incomplete step of the task.\n[End of file conversion result]"
+            summary:summary ?: @""];
+        [self saveActiveThread];
+        [self callChatCompletionsWithRetryCount:0];
         return;
     }
     self.convertRoundCount += 1;
@@ -15507,6 +15694,7 @@ static NSUInteger const kEZGitHubApprovalMaxChars = 1400;
             }
         }
         [strongSelf ez_appendConvertResultToContext:content summary:shown];
+        [strongSelf ez_recordTaskCheckpointStep:shown];
         [strongSelf saveActiveThread];
         [strongSelf callChatCompletionsWithRetryCount:0];
     }];

@@ -3094,7 +3094,9 @@
 "EZMusicVideo.Making" = "[Sistem: Müzik videon oluşturuluyor…]";
 "EZMusicVideo.Ready" = "[Sistem: Müzik video hazır — galerine kaydedildi]";
 "EZMusicVideo.Failed" = "[Sistem: Müzik video oluşturulamadı: %@]";
-"EZMusicVideo.NoImages" = "Müzik video için o görselleri bulamadım. Görsel ekle veya galeriden seç, sonra tekrar iste.";
+"EZMusicVideo.NoImages" = "Müzik video için görsel bulamadım veya oluşturamadım. Tekrar iste, sahneleri oluşturayım.";
+"EZMusicVideo.ReferenceMissing" = "Kaydedilmiş galeri fotoğraflarını aradım ama sana ait bir referans fotoğraf bulamadım ve bu sahneler tam benzerliğini gerektiriyor. Kendine ait bir fotoğraf ekle ya da galerideki dosya adını söyle, yapayım.";
+".SystemToolLoopCheckpointSaved" = "[Sistem: Aynı adım tekrarlanıp duruyordu, bu yüzden o döngüyü durdurdum. İlerlemen kaydedildi — «devam et» de, kaldığım yerden sürdüreyim.]";
 "EZMusicVideo.NoAudio" = "Kullanılabilir bir ses parçası eklenmedi veya bulunamadı. Ses dosyası ekle, kitaplığından şarkı seç veya müziği üretmemi iste.";
 "EZMusicVideo.GeneratingMusic" = "[Sistem: Videon için müzik üretiliyor (yaklaşık %ld jeton)…]";
 "EZMusicVideo.GeneratingImages" = "[System: Videon için %ld animasyonlu sahne oluşturuluyor…]";

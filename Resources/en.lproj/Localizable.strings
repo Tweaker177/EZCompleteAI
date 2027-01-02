@@ -3095,7 +3095,9 @@
 "EZMusicVideo.Making" = "[System: Making your music video…]";
 "EZMusicVideo.Ready" = "[System: Music video ready — saved to your gallery]";
 "EZMusicVideo.Failed" = "[System: Couldn't make the music video: %@]";
-"EZMusicVideo.NoImages" = "I couldn't find those images for the music video. Attach images or pick from the gallery, then ask again.";
+"EZMusicVideo.NoImages" = "I couldn't find or generate images for the music video. Ask again and I'll generate the scenes.";
+"EZMusicVideo.ReferenceMissing" = "I searched your saved gallery photos but couldn't find a reference photo of you, and these scenes need your exact likeness. Attach one photo of yourself, or tell me its gallery file name, and I'll make it.";
+".SystemToolLoopCheckpointSaved" = "[System: The same step kept repeating, so I stopped that loop. Your progress is saved — say keep going and I'll resume where I left off.]";
 "EZMusicVideo.NoAudio" = "No usable audio track was attached or found, so I can't use it for the music video. Attach an audio file, pick a song from your library, or ask me to generate the music.";
 "EZMusicVideo.GeneratingMusic" = "[System: Generating music for your video (about %ld coins)…]";
 "EZMusicVideo.GeneratingImages" = "[System: Generating %ld animated scenes for your video…]";
